@@ -39,6 +39,7 @@ type RateState = {
 function useRates(base: string) {
   const [state, setState] = useState<RateState>({});
   const [attempt, setAttempt] = useState(0);
+  const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -60,7 +61,10 @@ function useRates(base: string) {
           ) as Record<string, number>;
           const fresh = { rates, date: json.time_last_update_utc ?? json.date };
           save(`rates:${key}`, fresh);
-          if (!cancelled) setState({ base, ...fresh });
+          if (!cancelled) {
+            setState({ base, ...fresh });
+            setRevision((n) => n + 1);
+          }
           return;
         } catch {}
       }
@@ -73,7 +77,7 @@ function useRates(base: string) {
   }, [base, attempt]);
 
   const current = state.base === base ? state : { loading: true };
-  return { ...current, refresh: () => setAttempt((n) => n + 1) };
+  return { ...current, revision, refresh: () => setAttempt((n) => n + 1) };
 }
 
 const CSS = `
@@ -183,7 +187,7 @@ export default function App() {
   const [pair, setPair] = useState<[string, string]>(() => load<[string, string]>("pair", ["USD", "KES"]));
   const [amount, setAmount] = useState("1");
   const [from, to] = pair;
-  const { rates, date, loading, failed, refresh } = useRates(from);
+  const { rates, date, loading, failed, revision, refresh } = useRates(from);
   const rate = rates?.[to.toLowerCase()];
   const n = parseFloat(amount);
   const result = rate && !Number.isNaN(n) ? format(n * rate) : loading ? "..." : "---";
@@ -264,7 +268,7 @@ export default function App() {
               <p className="mt-7 text-sm font-bold text-[#ffb000]">{to} · {NAMES.of(to)}</p>
             </div>
             <div className="relative mt-10">
-              <Flaps text={result} />
+              <Flaps key={revision} text={result} />
             </div>
             <div className="relative mt-8 flex items-end justify-between border-t border-white/10 pt-5">
               <div>
