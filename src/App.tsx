@@ -3,8 +3,7 @@ import { useEffect, useState, type KeyboardEvent } from "react";
 const CODES = "USD KES EUR GBP JPY CAD AUD CHF CNY INR ZAR NGN UGX TZS AED SAR BRL SGD HKD NZD MXN EGP GHS RWF ETB KRW TRY NOK SEK PLN".split(" ");
 const NAMES = new Intl.DisplayNames(["en"], { type: "currency" });
 const SOURCES = [
-  (c: string) => `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${c}.json`,
-  (c: string) => `https://latest.currency-api.pages.dev/v1/currencies/${c}.json`,
+  (c: string) => `https://open.er-api.com/v6/latest/${c.toUpperCase()}`,
 ];
 
 // Browser storage can be blocked, so every access is guarded.
@@ -23,7 +22,10 @@ const save = (key: string, value: unknown) => {
 };
 
 const format = (n: number) =>
-  n.toLocaleString("en-US", n < 1 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 2 });
+  n.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
 // Loads rates for a base currency, falling back to the last saved copy.
 type RateState = {
@@ -50,8 +52,13 @@ function useRates(base: string) {
           const res = await fetch(url(key));
           if (!res.ok) continue;
           const json = await res.json();
-          if (!json[key]) continue;
-          const fresh = { rates: json[key], date: json.date };
+          if (json.result === "error") continue;
+          const sourceRates = json.rates ?? json[key];
+          if (!sourceRates) continue;
+          const rates = Object.fromEntries(
+            Object.entries(sourceRates).map(([code, value]) => [code.toLowerCase(), value]),
+          ) as Record<string, number>;
+          const fresh = { rates, date: json.time_last_update_utc ?? json.date };
           save(`rates:${key}`, fresh);
           if (!cancelled) setState({ base, ...fresh });
           return;
@@ -213,7 +220,7 @@ export default function App() {
       </div>
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
         <div className="mb-7">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-[#9a7100]">Live exchange</p>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-[#9a7100]">Exchange rates</p>
           <h1 className="text-4xl font-bold tracking-tight text-[#111] sm:text-5xl">Convert your currency</h1>
         </div>
         <section className="grid overflow-hidden rounded-[28px] border border-[#deded8] bg-white shadow-[0_24px_70px_rgba(31,31,25,.07)] lg:grid-cols-[minmax(0,1.08fr)_minmax(340px,.92fr)]">
@@ -244,7 +251,7 @@ export default function App() {
             <p role="status" className="mt-5 min-h-10 text-sm leading-5 text-[#777]">
               {failed && (rates ? "Couldn’t update, showing saved rates. " : "Couldn’t load rates. Check your connection. ")}
               {date && `Updated ${date}. `}
-              Bank and transfer rates may differ.
+              Rates update daily. Bank and transfer rates may differ.
             </p>
           </div>
           <div className="relative flex min-h-[390px] min-w-0 flex-col justify-between overflow-hidden bg-[#171717] p-6 text-[#ffb000] sm:p-8 lg:p-10" aria-live="polite">
@@ -262,7 +269,7 @@ export default function App() {
                 <p className="text-xs uppercase tracking-[0.16em] text-white/35">Exchange rate</p>
                 <p className="mt-1 text-lg font-bold text-white">1 {from} = {rate ? format(rate) : "---"} {to}</p>
               </div>
-              <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noreferrer" className="mb-1 text-xs font-bold text-white/45 underline decoration-white/20 underline-offset-4 hover:text-[#ffb000]" aria-label="View exchange data source">Source</a>
+              <a href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer" className="mb-1 text-xs font-bold text-white/45 underline decoration-white/20 underline-offset-4 hover:text-[#ffb000]" aria-label="Rates by ExchangeRate-API">Rates by ExchangeRate-API</a>
             </div>
           </div>
         </section>
