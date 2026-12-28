@@ -23,8 +23,8 @@ const save = (key: string, value: unknown) => {
 
 const format = (n: number) =>
   n.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 3,
+    maximumFractionDigits: 3,
   });
 
 // Loads rates for a base currency, falling back to the last saved copy.
@@ -49,7 +49,7 @@ function useRates(base: string) {
     (async () => {
       for (const url of SOURCES) {
         try {
-          const res = await fetch(url(key));
+          const res = await fetch(url(key), { cache: "no-store" });
           if (!res.ok) continue;
           const json = await res.json();
           if (json.result === "error") continue;
@@ -90,9 +90,10 @@ const CSS = `
 
 // Each character is its own tile, and it flips when it changes.
 function Flaps({ text }: { text: string }) {
+  const [whole, fraction] = text.split(".");
   return (
     <span aria-label={text} role="text" className="result-number block break-all text-[clamp(3.2rem,8vw,6.5rem)] leading-[0.86] tracking-[-0.055em] text-white">
-      {text}
+      <span>{whole}</span>{fraction !== undefined && <span className="text-white/45">.{fraction}</span>}
     </span>
   );
 }
@@ -199,9 +200,9 @@ export default function App() {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#ffb000] text-lg font-bold">K</span>
             <span className="text-2xl font-bold tracking-tight">Karencee</span>
           </a>
-          <button onClick={refresh} disabled={loading} className="flex h-10 items-center gap-2 rounded-full border border-[#d6d6d0] bg-white px-4 text-sm font-bold text-[#555] transition hover:border-[#ffb000] disabled:cursor-wait disabled:opacity-50" aria-label="Refresh exchange rates">
-            <svg className={loading ? "animate-spin" : ""} aria-hidden="true" width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M12.8 5.2A5.5 5.5 0 1 0 13 8.8M12.8 5.2V1.9M12.8 5.2H9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-            <span className="hidden sm:inline">{loading ? "Updating" : "Refresh"}</span>
+          <button onClick={refresh} disabled={loading} className={`flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-bold transition duration-200 disabled:cursor-wait ${loading ? "border-[#ffb000] bg-[#ffb000] text-[#111] shadow-[0_0_0_4px_rgba(255,176,0,.18)]" : "border-[#d6d6d0] bg-white text-[#555] hover:border-[#ffb000]"}`} aria-label={loading ? "Updating exchange rates" : "Refresh exchange rates"} aria-busy={loading}>
+            <svg className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M13.8 5.5A5.9 5.9 0 1 0 14 9.2M13.8 5.5V1.8M13.8 5.5H10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            <span className="whitespace-nowrap">{loading ? "Refreshing rates…" : "Refresh rates"}</span>
           </button>
         </div>
       </header>
@@ -249,6 +250,7 @@ export default function App() {
               </div>
             </label>
             <p role="status" className="mt-5 min-h-10 text-sm leading-5 text-[#777]">
+              {loading && "Fetching the latest available rates. "}
               {failed && (rates ? "Couldn’t update, showing saved rates. " : "Couldn’t load rates. Check your connection. ")}
               {date && `Updated ${date}. `}
               Rates update daily. Bank and transfer rates may differ.
